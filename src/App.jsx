@@ -28,7 +28,7 @@ function App() {
 
   const maxNumber = 90
 
-  const apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:8080'
+  const apiBase = import.meta.env.VITE_API_BASE || 'https://lottery-server-mqdy.onrender.com' || 'http://localhost:8080'
 
   // Load host token từ localStorage (nếu có)
   useEffect(() => {
