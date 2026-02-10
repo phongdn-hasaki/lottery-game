@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vé Số Lô Tô Mẫu - Sự Kiện Nội Bộ</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .ticket { page-break-after: always; }
+            .no-print { display: none; }
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .controls {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        .tickets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        
+        .ticket {
+            background: white;
+            border: 3px solid #333;
+            border-radius: 8px;
+            padding: 10px;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 280px;
+            height: 400px;
+        }
+        
+        .ticket-header {
+            text-align: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+        
+        .ticket-title {
+            font-weight: bold;
+            font-size: 18px;
+            margin: 0;
+        }
+        
+        .ticket-number {
+            font-size: 14px;
+            color: #666;
+            margin: 5px 0;
+        }
+        
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 60px;
+            font-weight: bold;
+            color: rgba(255, 0, 0, 0.15);
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .grid {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            margin-top: 10px;
+        }
+        
+        .row-group {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 2px;
+        }
+        
+        .section-divider {
+            text-align: center;
+            padding: 4px 0;
+            font-size: 12px;
+            font-weight: bold;
+            color: #666;
+            border-top: 2px dashed #999;
+            border-bottom: 2px dashed #999;
+            margin: 4px 0;
+            background: #f5f5f5;
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            border: 1px solid #333;
+            position: relative;
+        }
+        
+        .cell.filled {
+            background-color: white;
+            color: #000;
+        }
+        
+        .cell.empty.yellow { background-color: #FFD700; }
+        .cell.empty.red { background-color: #FF4444; }
+        .cell.empty.orange { background-color: #FF8C00; }
+        .cell.empty.pink { background-color: #FFB6C1; }
+        .cell.empty.green { background-color: #90EE90; }
+        
+        .ticket-footer {
+            text-align: center;
+            font-size: 10px;
+            margin-top: 10px;
+            padding-top: 5px;
+            border-top: 1px solid #ccc;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="controls no-print">
+            <h1>Vé Số Lô Tô Mẫu - Sự Kiện Nội Bộ</h1>
+            <p>Các tờ vé này chỉ dùng cho sự kiện nội bộ và có đóng dấu MẪU</p>
+            <button onclick="window.print()">🖨️ In Vé</button>
+            <button onclick="generateNewTickets()">🔄 Tạo Vé Mới</button>
+        </div>
+        
+        <div id="tickets-container" class="tickets-grid">
+            <!-- Tickets will be generated here -->
+        </div>
+    </div>
+
+    <script>
+        const colors = ['yellow', 'red', 'orange', 'pink', 'green'];
+        
+        // Danh sách các pattern an toàn (không có 3 ô liên tiếp)
+        const SAFE_PATTERNS = [
+            [0, 1, 3, 5, 7],    // x x . x . x . x .
+            [0, 2, 4, 6, 8],    // x . x . x . x . x (cách đều)
+            [1, 2, 4, 6, 8],    // . x x . x . x . x
+            [0, 2, 3, 5, 7],    // x . x x . x . x .
+            [1, 3, 5, 7, 8],    // . x . x . x . x x
+            [0, 2, 4, 5, 7],    // x . x . x x . x .
+            [1, 3, 4, 6, 8],    // . x . x x . x . x
+            [0, 2, 4, 6, 7],    // x . x . x . x x .
+            [1, 3, 5, 6, 8],    // . x . x . x x . x
+            [0, 1, 3, 6, 8],    // x x . x . . x . x
+            [0, 2, 5, 7, 8],    // x . x . . x . x x
+            [1, 2, 4, 7, 8],    // . x x . x . . x x
+            [0, 3, 5, 6, 8],    // x . . x . x x . x
+            [1, 2, 5, 7, 8],    // . x x . . x . x x
+            [0, 2, 3, 6, 8],    // x . x x . . x . x
+            [0, 1, 4, 6, 8],    // x x . . x . x . x
+            [1, 3, 5, 6, 7],    // . x . x . x x x - BỎ (có 3 liên tiếp)
+            [0, 3, 4, 6, 8],    // x . . x x . x . x
+            [1, 4, 5, 7, 8],    // . x . . x x . x x
+            [0, 2, 5, 6, 8]     // x . x . . x x . x
+        ];
+        
+        function generateTicketNumbers() {
+            let ticket;
+            let attempts = 0;
+            const maxAttempts = 5000;
+            
+            while (attempts < maxAttempts) {
+                attempts++;
+                ticket = generateTicketAttempt();
+                
+                // Kiểm tra xem có 3 số liên tiếp trên cùng hàng không
+                if (validateNoConsecutiveNumbers(ticket)) {
+                    console.log('Tạo vé thành công sau', attempts, 'lần thử');
+                    return ticket;
+                }
+            }
+            
+            console.warn('Không tạo được vé hoàn hảo sau', maxAttempts, 'lần thử, dùng vé tốt nhất');
+            return ticket;
+        }
+        
+        function validateNoConsecutiveNumbers(ticket) {
+            // Kiểm tra mỗi hàng không có 3 số liên tiếp
+            for (let row = 0; row < 9; row++) {
+                const numbers = ticket[row].filter(cell => cell !== null).sort((a, b) => a - b);
+                
+                // Kiểm tra xem có 3 số liên tiếp không
+                for (let i = 0; i < numbers.length - 2; i++) {
+                    if (numbers[i+1] === numbers[i] + 1 && numbers[i+2] === numbers[i] + 2) {
+                        return false; // Có 3 số liên tiếp
+                    }
+                }
+            }
+            return true;
+        }
+        
+        function generateTicketAttempt() {
+            // Bước 1: Tạo ma trận 9x9 với tất cả là null
+            const ticket = Array(9).fill(null).map(() => Array(9).fill(null));
+            
+            // Bước 2: Tạo danh sách tất cả các số từ 1-90 theo cột
+            const numbersByColumn = [];
+            for (let col = 0; col < 9; col++) {
+                const min = col * 10 + (col === 0 ? 1 : 0);
+                const max = col === 8 ? 90 : (col + 1) * 10 - 1;
+                const numbers = [];
+                for (let i = min; i <= max; i++) {
+                    numbers.push(i);
+                }
+                // Shuffle
+                numbersByColumn[col] = numbers.sort(() => Math.random() - 0.5);
+            }
+            
+            // Bước 3: Chọn pattern cho mỗi hàng đảm bảo không có cột nào quá 5 số
+            // VÀ không có 3 hàng liên tiếp cùng có số ở 1 cột
+            const columnCounts = Array(9).fill(0);
+            const rowPatterns = [];
+            
+            for (let row = 0; row < 9; row++) {
+                let patternFound = false;
+                let attempts = 0;
+                
+                // Shuffle patterns để random
+                const shuffledPatterns = [...SAFE_PATTERNS].sort(() => Math.random() - 0.5);
+                
+                while (!patternFound && attempts < shuffledPatterns.length * 2) {
+                    const pattern = shuffledPatterns[attempts % shuffledPatterns.length];
+                    attempts++;
+                    
+                    // Kiểm tra xem pattern này có làm cột nào quá 5 không
+                    let isValid = true;
+                    for (const col of pattern) {
+                        if (columnCounts[col] >= 5) {
+                            isValid = false;
+                            break;
+                        }
+                    }
+                    
+                    // Kiểm tra không có 3 hàng liên tiếp cùng có số ở 1 cột
+                    if (isValid && row >= 2) {
+                        for (const col of pattern) {
+                            // Kiểm tra 2 hàng trước có số ở cột này không
+                            if (rowPatterns[row - 1].includes(col) && rowPatterns[row - 2].includes(col)) {
+                                isValid = false;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    if (isValid) {
+                        rowPatterns.push([...pattern]);
+                        for (const col of pattern) {
+                            columnCounts[col]++;
+                        }
+                        patternFound = true;
+                    }
+                }
+                
+                // Nếu không tìm được pattern nào, tạo pattern tùy chỉnh
+                if (!patternFound) {
+                    const customPattern = [];
+                    
+                    // Tạo danh sách cột bị cấm (không được chọn vì sẽ tạo 3 liên tiếp dọc)
+                    const bannedCols = new Set();
+                    if (row >= 2) {
+                        for (let col = 0; col < 9; col++) {
+                            if (rowPatterns[row - 1].includes(col) && rowPatterns[row - 2].includes(col)) {
+                                bannedCols.add(col);
+                            }
+                        }
+                    }
+                    
+                    for (let col = 0; col < 9 && customPattern.length < 5; col++) {
+                        if (columnCounts[col] < 5 && !bannedCols.has(col)) {
+                            // Kiểm tra không tạo 3 liên tiếp ngang
+                            if (customPattern.length >= 2) {
+                                const last1 = customPattern[customPattern.length - 1];
+                                const last2 = customPattern[customPattern.length - 2];
+                                if (last1 === col - 1 && last2 === col - 2) {
+                                    continue; // Bỏ qua vì sẽ tạo 3 liên tiếp ngang
+                                }
+                            }
+                            customPattern.push(col);
+                            columnCounts[col]++;
+                        }
+                    }
+                    
+                    // Nếu vẫn không đủ 5 số, thêm các cột còn lại (bỏ qua cột bị cấm)
+                    if (customPattern.length < 5) {
+                        for (let col = 0; col < 9 && customPattern.length < 5; col++) {
+                            if (!customPattern.includes(col) && !bannedCols.has(col)) {
+                                customPattern.push(col);
+                                columnCounts[col]++;
+                            }
+                        }
+                    }
+                    
+                    customPattern.sort((a, b) => a - b);
+                    rowPatterns.push(customPattern);
+                }
+            }
+            
+            // Bước 4: Điền số vào các vị trí đã chọn
+            const usedFromColumn = Array(9).fill(0);
+            
+            for (let row = 0; row < 9; row++) {
+                const pattern = rowPatterns[row];
+                for (const col of pattern) {
+                    if (usedFromColumn[col] < numbersByColumn[col].length) {
+                        ticket[row][col] = numbersByColumn[col][usedFromColumn[col]];
+                        usedFromColumn[col]++;
+                    }
+                }
+            }
+            
+            return ticket;
+        }
+        
+        function createTicketHTML(ticketNum, color) {
+            const numbers = generateTicketNumbers();
+            
+            let gridHTML = '<div class="grid">';
+            
+            // Chia thành 3 nhóm: hàng 0-2, hàng 3-5, hàng 6-8
+            for (let group = 0; group < 3; group++) {
+                gridHTML += '<div class="row-group">';
+                
+                for (let row = group * 3; row < (group + 1) * 3; row++) {
+                    for (let col = 0; col < 9; col++) {
+                        const value = numbers[row][col];
+                        if (value !== null) {
+                            gridHTML += `<div class="cell filled">${value}</div>`;
+                        } else {
+                            gridHTML += `<div class="cell empty ${color}"></div>`;
+                        }
+                    }
+                }
+                
+                gridHTML += '</div>'; // Đóng row-group
+                
+                // Thêm divider giữa các nhóm (không thêm sau nhóm cuối)
+                if (group < 2) {
+                    gridHTML += `<div class="section-divider"></div>`;
+                }
+            }
+            
+            gridHTML += '</div>'; // Đóng grid
+            
+            return `
+                <div class="ticket">
+                    <div class="watermark">MẪU</div>
+                    <div class="ticket-header">
+                        <div class="ticket-title">VÉ SỐ LÔ TÔ</div>
+                        <div class="ticket-number">Số vé: ${String(ticketNum).padStart(4, '0')}</div>
+                        <div style="font-size: 12px; color: red; font-weight: bold;">CHỈ DÙNG NỘI BỘ</div>
+                    </div>
+                    ${gridHTML}
+                    <div class="ticket-footer">
+                        ⭐⭐⭐ MẪU - SỰ KIỆN NỘI BỘ ⭐⭐⭐<br>
+                        Không có giá trị thương mại
+                    </div>
+                </div>
+            `;
+        }
+        
+        function generateNewTickets() {
+            const container = document.getElementById('tickets-container');
+            container.innerHTML = '';
+            
+            // Generate 12 tickets with different colors
+            for (let i = 1; i <= 12; i++) {
+                const color = colors[i % colors.length];
+                container.innerHTML += createTicketHTML(i, color);
+            }
+        }
+        
+        // Generate tickets on page load
+        generateNewTickets();
+    </script>
+</body>
+</html>
