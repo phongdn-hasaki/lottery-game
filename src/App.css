@@ -301,6 +301,40 @@
   border-radius: 10px;
 }
 
+.picked-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  color: #595959;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-dot-main {
+  background: #f5222d;
+}
+
+.legend-dot-near {
+  background: #faad14;
+}
+
+.legend-text {
+  white-space: nowrap;
+}
+
 .card-pack-section {
   margin-top: 32px;
 }

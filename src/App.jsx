@@ -658,6 +658,30 @@ function App() {
         {pickedNumbers.length > 0 && (
           <div className="picked-numbers-section">
             <h2 className="section-title">Picked Numbers</h2>
+
+            {(lastNumber || secondLastNumber || thirdLastNumber) && (
+              <div className="picked-legend">
+                {lastNumber != null && (
+                  <span className="legend-item">
+                    <span className="legend-dot legend-dot-main" />
+                    <span className="legend-text">Last: {lastNumber}</span>
+                  </span>
+                )}
+                {secondLastNumber != null && (
+                  <span className="legend-item">
+                    <span className="legend-dot legend-dot-near" />
+                    <span className="legend-text">2nd last: {secondLastNumber}</span>
+                  </span>
+                )}
+                {thirdLastNumber != null && (
+                  <span className="legend-item">
+                    <span className="legend-dot legend-dot-near" />
+                    <span className="legend-text">3rd last: {thirdLastNumber}</span>
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="picked-numbers-grid">
               {pickedNumbers
                 .slice()
